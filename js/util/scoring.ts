@@ -47,6 +47,10 @@ export const getScoredQuestions = (activity: any): List<any> => {
   ) ?? List();
 };
 
+// Counts answers marked correct among the given questions, submitted or not; pass getScoredQuestions(activity) for the MC Qs Score.
+export const countCorrectAnswers = (scoredQuestions: List<any>, answers: Map<any, any>, student: Map<any, any>): number =>
+  scoredQuestions.filter((question: any) => answers.getIn([question.get("id"), student.get("id"), "correct"])).count();
+
 export const computeAvgScore = (scoringSettings: ScoringSettings, rubric: Rubric, feedbacks: any) => {
   const { scoreType, maxScore } = scoringSettings;
   let avgScore = 0;

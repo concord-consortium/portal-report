@@ -12,7 +12,7 @@ import LinesEllipsis from "react-lines-ellipsis";
 import ReportItemIframe from "./report-item-iframe";
 import { TrackEventFunction } from "../../actions";
 import { ScoreType, ScoringSettings } from "../../util/scoring";
-import { MANUAL_SCORE, NO_SCORE, RUBRIC_SCORE, AUTOMATIC_SCORE } from "../../util/scoring-constants";
+import { MANUAL_SCORE, NO_SCORE, RUBRIC_SCORE, AUTOMATIC_SCORE, AUTOMATIC_SCORE_LABEL_LINES } from "../../util/scoring-constants";
 
 import css from "../../../css/portal-dashboard/level-viewer.less";
 
@@ -28,7 +28,7 @@ export const scoreTypeLabels: Record<ScoreType, React.ReactNode> = {
   [MANUAL_SCORE]: <>Manual<br/>Score</>,
   [NO_SCORE]: <>No<br/>Score</>,
   [RUBRIC_SCORE]: <>Rubric<br/>Score</>,
-  [AUTOMATIC_SCORE]: <>MC Qs<br/>Score</>
+  [AUTOMATIC_SCORE]: <>{AUTOMATIC_SCORE_LABEL_LINES[0]}<br/>{AUTOMATIC_SCORE_LABEL_LINES[1]}</>
 };
 export const scoreTypeIcons: Record<ScoreType, FunctionComponent<SVGProps<SVGSVGElement>>> = {
   [MANUAL_SCORE]: ManualScoreIcon,

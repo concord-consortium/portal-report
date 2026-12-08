@@ -4,7 +4,7 @@ import AnswerCompact from "../../containers/portal-dashboard/answer-compact";
 import { TrackEventFunction } from "../../actions";
 import ActivityFeedbackGivenIcon from "../../../img/svg-icons/feedback-activity-badge-icon.svg";
 import { Rubric } from "./feedback/rubric-utils";
-import { ScoreType, ScoringSettings, getRubricDisplayScore, getScoredQuestions, hasFeedbackGivenScoreType } from "../../util/scoring";
+import { ScoreType, ScoringSettings, countCorrectAnswers, getRubricDisplayScore, getScoredQuestions, hasFeedbackGivenScoreType } from "../../util/scoring";
 import { AUTOMATIC_SCORE, MANUAL_SCORE, NO_SCORE, RUBRIC_SCORE } from "../../util/scoring-constants";
 
 import css from "../../../css/portal-dashboard/student-answers.less";
@@ -173,10 +173,7 @@ export class StudentAnswers extends React.PureComponent<IProps> {
     const { answers } = this.props;
 
     const scoredQuestions = getScoredQuestions(activity);
-    const questionsWithCorrectAnswer = scoredQuestions.filter(
-      (question: any) => answers.getIn([question.get("id"), student.get("id"), "correct"])
-    );
-    const correctQuestionCount = questionsWithCorrectAnswer.count();
+    const correctQuestionCount = countCorrectAnswers(scoredQuestions, answers, student);
     const scoredQuestionCount = scoredQuestions.count();
     const scoreClass = correctQuestionCount === scoredQuestionCount && scoredQuestionCount > 0 ? css.perfect : "";
 

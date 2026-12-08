@@ -117,7 +117,7 @@ describe("dashboard CSV", () => {
   const STUDENT_HEADERS = ["Student Name", "Username", "Class", "Teachers", "Assignment", "Last Run",
     "Questions", "Answered", "Progress (%)"];
   const ANSWER_HEADERS = ["Activity 1 Q1", "Activity 1 Q2", "Activity 1 Q3", "Activity 1 Q4", "Activity 1 Q5",
-    "Activity 1 Q6 Image", "Activity 1 Q6 Text", "Activity 1 Q8", "Activity 2 Q1", "Activity 2 Q2", "Activity 2 Q3", "Activity 2 Q4",
+    "Activity 1 Q6 Image", "Activity 1 Q6 Text", "Activity 1 Q8", "Activity 1 MC Qs Score", "Activity 2 Q1", "Activity 2 Q2", "Activity 2 Q3", "Activity 2 Q4",
     "Activity 2 Q5"];
   const column = (header: string) => STUDENT_HEADERS.length + ANSWER_HEADERS.indexOf(header);
 
@@ -149,6 +149,7 @@ describe("dashboard CSV", () => {
         "Q6: Draw it Explain",
         "Q6: Draw it Explain",
         "Q8: Record and type",
+        "Correct out of 1 scored multiple choice question(s)",
         "Q1: The __________ ran or __________(verb) walked",
         "Q2: No text",
         "Q3: Empty",
@@ -217,7 +218,28 @@ describe("dashboard CSV", () => {
     });
 
     it("leaves every answer cell empty for a student with no answers", () => {
-      expect(armstrong.slice(STUDENT_HEADERS.length).every(cell => cell === "")).toBe(true);
+      const score = column("Activity 1 MC Qs Score");
+      expect(armstrong.slice(STUDENT_HEADERS.length).filter((cell, i) => i + STUDENT_HEADERS.length !== score)
+        .every(cell => cell === "")).toBe(true);
+      expect(armstrong[score]).toBe(0);
+    });
+
+    it("gives each activity's MC Qs Score as the number of scored questions answered correctly", () => {
+      const score = column("Activity 1 MC Qs Score");
+      expect([armstrong[score], galloway[score], jenkins[score]]).toEqual([0, 0, 1]);
+      expect(correctRow[score]).toBe("");
+    });
+
+    it("counts a correct answer to a required question that isn't submitted, as the dashboard does", () => {
+      const required = makeState().setIn(["report", "questions", "multiple_choice_1", "required"], true);
+      const row = buildDashboardCsvRows(required)[5];
+      expect(row[column("Activity 1 Q2")]).toBe("");
+      expect(row[column("Activity 1 MC Qs Score")]).toBe(1);
+    });
+
+    it("has the score column whatever score type the teacher chose for the activity", () => {
+      const noScore = makeState().setIn(["feedback", "settings", "activitySettings", "activity_1"], fromJS({ scoreType: "none" }));
+      expect(buildDashboardCsvRows(noScore)[0]).toContain("Activity 1 MC Qs Score");
     });
 
     it("gives an empty cell rather than failing when an answer can't be read", () => {
