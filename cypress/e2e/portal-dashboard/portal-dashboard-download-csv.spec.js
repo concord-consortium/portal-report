@@ -76,6 +76,12 @@ context("Portal Dashboard Download as CSV", () => {
         expect(rows.slice(3).map((row) => cellOf(row, "Username")))
           .to.deep.equal(["jarmstrong", "kcrosby", "agalloway", "jjenkins", "jross", "jwu"]);
 
+        // Activity 1's one scored question: Jerome Wu answered it correctly, John Jenkins didn't.
+        expect(cellOf(rows[1], "Activity 1 MC Qs Score")).to.equal("Correct out of 1 scored multiple choice question(s)");
+        expect(cellOf(studentRow("Wu, Jerome"), "Activity 1 MC Qs Score")).to.equal("1");
+        expect(cellOf(jenkins, "Activity 1 MC Qs Score")).to.equal("0");
+        expect(header).not.to.include("Activity 2 MC Qs Score");
+
         // Edge cases in the demo answers: quotes, commas, a line break and non-ASCII, and a formula.
         expect(cellOf(studentRow("Wu, Jerome"), "Activity 1 Q1"))
           .to.equal('He said "it\'s hot, dry" and windy,\nthen the fire spread. Café ✓');

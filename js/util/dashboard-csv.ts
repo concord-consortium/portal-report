@@ -7,17 +7,18 @@ import { hasResponse, hasAudioResponse } from "./answer-utils";
 import { htmlToText, formatCsvDate, formatCsvDateTime, safeFileNamePart } from "./csv";
 import { getAnswerLink } from "./answer-link";
 import { replaceBlankMarkers } from "./misc";
+import { countCorrectAnswers, getScoredQuestions } from "./scoring";
+import { AUTOMATIC_SCORE_LABEL_LINES } from "./scoring-constants";
 import { RootState } from "../reducers";
 
 type Cell = string | number;
 type AnswerCell = (answer: Map<string, any>, question: Map<string, any>, student: Map<string, any>) => string;
 
-interface IAnswerColumn {
+interface IColumn {
   header: string;
   prompt: string;
   correctAnswer: string;
-  question: Map<string, any>;
-  cell: AnswerCell;
+  cell: (student: Map<string, any>) => Cell;
 }
 
 const safely = (fn: AnswerCell): AnswerCell => (answer, question, student) => {
@@ -86,9 +87,11 @@ const correctAnswerText = (question: Map<string, any>) => {
 export const getAssignmentName = (sequenceTree: Map<string, any>): string =>
   sequenceTree.get("name") || sequenceTree.get("children").first()?.get("name") || "";
 
+const getVisibleQuestions = (activity: Map<string, any>): List<Map<string, any>> =>
+  activity.get("questions").filter((q: Map<string, any>) => q.get("visible"));
+
 const getVisibleActivityQuestions = (sequenceTree: Map<string, any>): List<List<Map<string, any>>> =>
-  sequenceTree.get("children").map((activity: Map<string, any>) =>
-    activity.get("questions").filter((q: Map<string, any>) => q.get("visible")));
+  sequenceTree.get("children").map(getVisibleQuestions);
 
 // The dashboard's own labels, so the file reads like the screen.
 const STUDENT_HEADERS = ["Student Name", "Username", "Class", "Teachers", "Assignment",
@@ -104,35 +107,51 @@ export const buildDashboardCsvRows = (state: RootState): Cell[][] => {
   const activityQuestions = getVisibleActivityQuestions(sequenceTree);
   const visibleQuestions = activityQuestions.flatten(1) as List<Map<string, any>>;
 
-  const answerColumns: IAnswerColumn[] = [];
-  activityQuestions.forEach((questions, activityIndex) => {
-    questions.forEach(question => {
-      const label = `Activity ${(activityIndex as number) + 1} Q${question.get("questionNumber")}`;
+  const columns: IColumn[] = [];
+  sequenceTree.get("children").forEach((activity: Map<string, any>, activityIndex: number) => {
+    const activityLabel = `Activity ${activityIndex + 1}`;
+    getVisibleQuestions(activity).forEach(question => {
+      const label = `${activityLabel} Q${question.get("questionNumber")}`;
       const prompt = `Q${question.get("questionNumber")}: ${promptText(question)}`;
       const correctAnswer = question.get("type") === "multiple_choice" ? correctAnswerText(question) : "";
-      columnsForQuestion(question, report.get("sourceKey")).forEach(([suffix, cell]) => {
-        answerColumns.push({ header: `${label}${suffix}`, prompt, correctAnswer, question, cell: safely(cell) });
+      columnsForQuestion(question, report.get("sourceKey")).forEach(([suffix, answerCell]) => {
+        const cell = safely(answerCell);
+        columns.push({
+          header: `${label}${suffix}`, prompt, correctAnswer,
+          cell: student => {
+            const answer = answers.getIn([question.get("id"), student.get("id")]) as Map<string, any> | undefined;
+            // An unsubmitted answer to a required question isn't shown, as in the dashboard.
+            if (!answer || (question.get("required") && !answer.get("submitted"))) {
+              return "";
+            }
+            return cell(answer, question, student);
+          }
+        });
       });
     });
+
+    // The dashboard's MC Qs Score, as a count: "3/5" in a cell opens as a date in spreadsheets.
+    const scoredQuestions = getScoredQuestions(activity);
+    if (scoredQuestions.size > 0) {
+      columns.push({
+        header: `${activityLabel} ${AUTOMATIC_SCORE_LABEL_LINES.join(" ")}`,
+        prompt: `Correct out of ${scoredQuestions.size} scored multiple choice question(s)`,
+        correctAnswer: "",
+        cell: student => countCorrectAnswers(scoredQuestions, answers, student)
+      });
+    }
   });
 
   const blanks = STUDENT_HEADERS.map(() => "");
-  const headerRow = [...STUDENT_HEADERS, ...answerColumns.map(c => c.header)];
-  const promptRow = ["Prompt", ...blanks.slice(1), ...answerColumns.map(c => c.prompt)];
-  const correctRow = ["Correct answer", ...blanks.slice(1), ...answerColumns.map(c => c.correctAnswer)];
+  const headerRow = [...STUDENT_HEADERS, ...columns.map(c => c.header)];
+  const promptRow = ["Prompt", ...blanks.slice(1), ...columns.map(c => c.prompt)];
+  const correctRow = ["Correct answer", ...blanks.slice(1), ...columns.map(c => c.correctAnswer)];
 
   const numQuestions = visibleQuestions.size;
   const studentRows = sortByName(report.get("students")).map((student: Map<string, any>) => {
     const numAnswers = countCompletedAnswers(visibleQuestions, answers, student);
     const percent = numQuestions > 0 ? Math.round(1000 * numAnswers / numQuestions) / 10 : "";
-    const cells = answerColumns.map(column => {
-      const answer = answers.getIn([column.question.get("id"), student.get("id")]) as Map<string, any> | undefined;
-      // An unsubmitted answer to a required question isn't shown, as in the dashboard.
-      if (!answer || (column.question.get("required") && !answer.get("submitted"))) {
-        return "";
-      }
-      return column.cell(answer, column.question, student);
-    });
+    const cells = columns.map(column => column.cell(student));
     return [
       getFormattedStudentName(anonymous, student),
       anonymous ? "" : (student.get("username") || ""),
