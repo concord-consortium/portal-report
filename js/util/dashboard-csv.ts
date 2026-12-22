@@ -45,9 +45,9 @@ const interactiveCell = (sourceKey: string): AnswerCell => (answer, question, st
   return hasResponse(answer, question) ? getAnswerLink(sourceKey, question.get("id"), student.get("userId")) : "";
 };
 
-// An open response interactive can save a state with no answer type, whose answer is the report
-// state JSON, so it is read as an interactive's answer: empty when the state is empty (the student
-// never typed), else a link to the answer.
+// An open response is normally an open_response_answer. It can also be saved as a plain
+// interactive state with no answer type, whose answer is report state JSON, not text, so that
+// case is read the way an interactive's answer is.
 const openResponseCell = (sourceKey: string): AnswerCell => (answer, question, student) => {
   if (answer.get("type") !== "open_response_answer") {
     return interactiveCell(sourceKey)(answer, question, student);

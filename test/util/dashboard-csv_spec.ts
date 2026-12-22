@@ -219,11 +219,11 @@ describe("dashboard CSV", () => {
 
     describe("an open response saved as an interactive state, with its report state as the answer", () => {
       // Built the way the Activity Player builds an answer from a state with no answerType.
-      const interactiveStateAnswer = (interactiveState: any) => {
+      const interactiveStateAnswer = (interactiveState: any, fields: Record<string, any> = {}) => {
         const state = JSON.stringify({ mode: "report", authoredState: "{\"prompt\":\"Describe\"}",
           interactiveState: JSON.stringify(interactiveState), interactive: { id: "open_response_1", name: "" },
           version: 1 });
-        return fromJS(answer("c1", "open_response_1", "3", { type: "interactive_state", answer: state, reportState: state }));
+        return fromJS(answer("c1", "open_response_1", "3", { type: "interactive_state", answer: state, reportState: state, ...fields }));
       };
       const gallowayCell = (interactiveState: any) => {
         const state = makeState().setIn(["report", "answers", "c1"], interactiveStateAnswer(interactiveState));
@@ -236,6 +236,12 @@ describe("dashboard CSV", () => {
 
       it("links to the answer when the state has content", () => {
         expect(gallowayCell({ draft: true })).toBe(linkTo("open_response_1", 3));
+      });
+
+      it("writes the answer text when there is one", () => {
+        const state = makeState().setIn(["report", "answers", "c1"],
+          interactiveStateAnswer({ draft: true }, { answerText: "The <b>dog</b> ran" }));
+        expect(buildDashboardCsvRows(state)[4][column("Activity 1 Q1")]).toBe("The dog ran");
       });
     });
 
