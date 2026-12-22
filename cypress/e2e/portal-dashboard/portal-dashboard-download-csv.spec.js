@@ -82,9 +82,10 @@ context("Portal Dashboard Download as CSV", () => {
         expect(cellOf(jenkins, "Activity 1 MC Qs Score")).to.equal("0");
         expect(header).not.to.include("Activity 2 MC Qs Score");
 
-        // Edge cases in the demo answers: quotes, commas, a line break and non-ASCII, and a formula.
+        // Edge cases in the demo answers: quotes, commas, a line break (joined onto one line) and
+        // non-ASCII, and a formula.
         expect(cellOf(studentRow("Wu, Jerome"), "Activity 1 Q1"))
-          .to.equal('He said "it\'s hot, dry" and windy,\nthen the fire spread. Café ✓');
+          .to.equal('He said "it\'s hot, dry" and windy, then the fire spread. Café ✓');
         expect(cellOf(studentRow("Crosby, Kate"), "Activity 2 Q10 Text")).to.equal("'=1+1 isn't a formula");
 
         // An interactive without readable text links to its single-question view.

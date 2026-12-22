@@ -1,17 +1,41 @@
 import striptags from "striptags";
 
 const BYTE_ORDER_MARK = "﻿";
-const FORMULA_START = /^[=+\-@\t\r]/;
-const NEEDS_QUOTES = /[",\r\n]/;
+const LINE_BREAK = /[\r\n]\s*/;
+const WHITESPACE = /\s/;
+const FORMULA_START = /^[=+\-@\t]/;
+const NEEDS_QUOTES = /[",]/;
 // A "<" that can't start a tag, comment or doctype, which striptags would otherwise treat as one.
 const BARE_LESS_THAN = /<(?![a-zA-Z/!?])/g;
 
 export type CsvValue = string | number | null | undefined;
 
-// Formats one CSV cell. Text a spreadsheet would treat as a formula is prefixed with a
-// single quote (OWASP CSV injection guidance), then the cell is quoted if needed.
+const trimEnd = (text: string): string => {
+  let end = text.length;
+  while (end > 0 && WHITESPACE.test(text[end - 1])) {
+    end--;
+  }
+  return text.slice(0, end);
+};
+
+// Joins a cell's lines with single spaces, dropping blank lines and the whitespace around each
+// break. Splitting on the break itself keeps this linear, even for long runs of spaces.
+const joinLines = (text: string): string => {
+  const lines = text.split(LINE_BREAK);
+  if (lines.length === 1) {
+    return text;
+  }
+  return lines
+    .map((line, i) => i < lines.length - 1 ? trimEnd(line) : line)
+    .filter(line => line !== "")
+    .join(" ");
+};
+
+// Formats one CSV cell. Excel can end a row at a line break even inside a quoted cell, so
+// each cell is put on one line. Text a spreadsheet would treat as a formula is then prefixed
+// with a single quote (OWASP CSV injection guidance), and the cell is quoted if needed.
 export const csvCell = (value: CsvValue): string => {
-  let text = value == null ? "" : String(value);
+  let text = joinLines(value == null ? "" : String(value));
   if (FORMULA_START.test(text)) {
     text = "'" + text;
   }

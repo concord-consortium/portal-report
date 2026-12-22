@@ -191,7 +191,7 @@ describe("dashboard CSV", () => {
 
     it("formats each kind of answer", () => {
       const cell = (header: string) => jenkins[column(header)];
-      expect(cell("Activity 1 Q1")).toBe('He said "hi", then\nleft');
+      expect(cell("Activity 1 Q1")).toBe('He said "hi", then\nleft');   // csvCell flattens the break when writing
       expect(cell("Activity 1 Q2")).toBe("a");
       expect(cell("Activity 1 Q3")).toBe("yes, no");
       expect(cell("Activity 1 Q4")).toBe("done");
