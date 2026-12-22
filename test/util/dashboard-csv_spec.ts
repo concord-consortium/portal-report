@@ -191,7 +191,7 @@ describe("dashboard CSV", () => {
 
     it("formats each kind of answer", () => {
       const cell = (header: string) => jenkins[column(header)];
-      expect(cell("Activity 1 Q1")).toBe('He said "hi", then\nleft');
+      expect(cell("Activity 1 Q1")).toBe('He said "hi", then\nleft');   // csvCell flattens the break when writing
       expect(cell("Activity 1 Q2")).toBe("a");
       expect(cell("Activity 1 Q3")).toBe("yes, no");
       expect(cell("Activity 1 Q4")).toBe("done");
@@ -215,6 +215,34 @@ describe("dashboard CSV", () => {
 
     it("links an audio answer whose text is empty", () => {
       expect(galloway[column("Activity 1 Q5")]).toBe(linkTo("open_response_3", 3));
+    });
+
+    describe("an open response saved as an interactive state, with its report state as the answer", () => {
+      // Built the way the Activity Player builds an answer from a state with no answerType.
+      const interactiveStateAnswer = (interactiveState: any, fields: Record<string, any> = {}) => {
+        const state = JSON.stringify({ mode: "report", authoredState: "{\"prompt\":\"Describe\"}",
+          interactiveState: JSON.stringify(interactiveState), interactive: { id: "open_response_1", name: "" },
+          version: 1 });
+        return fromJS(answer("c1", "open_response_1", "3", { type: "interactive_state", answer: state, reportState: state, ...fields }));
+      };
+      const gallowayCell = (interactiveState: any) => {
+        const state = makeState().setIn(["report", "answers", "c1"], interactiveStateAnswer(interactiveState));
+        return buildDashboardCsvRows(state)[4][column("Activity 1 Q1")];
+      };
+
+      it("is empty when the state is empty", () => {
+        expect(gallowayCell({})).toBe("");
+      });
+
+      it("links to the answer when the state has content", () => {
+        expect(gallowayCell({ draft: true })).toBe(linkTo("open_response_1", 3));
+      });
+
+      it("writes the answer text when there is one", () => {
+        const state = makeState().setIn(["report", "answers", "c1"],
+          interactiveStateAnswer({ draft: true }, { answerText: "The <b>dog</b> ran" }));
+        expect(buildDashboardCsvRows(state)[4][column("Activity 1 Q1")]).toBe("The dog ran");
+      });
     });
 
     it("leaves every answer cell empty for a student with no answers", () => {

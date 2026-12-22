@@ -42,11 +42,42 @@ describe("csv helpers", () => {
       expect(csvCell("Café ✓")).toBe("Café ✓");
     });
 
-    it("quotes commas, quotes and line breaks, doubling quotes", () => {
+    it("quotes commas and quotes, doubling quotes", () => {
       expect(csvCell("a, b")).toBe('"a, b"');
       expect(csvCell('say "hi"')).toBe('"say ""hi"""');
-      expect(csvCell("line 1\nline 2")).toBe('"line 1\nline 2"');
-      expect(csvCell("line 1\r\nline 2")).toBe('"line 1\r\nline 2"');
+    });
+
+    it("replaces each run of line breaks, with the spaces around it, by one space", () => {
+      expect(csvCell("line 1\nline 2")).toBe("line 1 line 2");
+      expect(csvCell("line 1\r\nline 2")).toBe("line 1 line 2");
+      expect(csvCell("line 1\rline 2")).toBe("line 1 line 2");
+      expect(csvCell("1. mean  \n\n  2. median\n3. mode")).toBe("1. mean 2. median 3. mode");
+    });
+
+    it("drops line breaks at the start and end of a cell", () => {
+      expect(csvCell("\n\n answer \n")).toBe("answer");
+      expect(csvCell("\r\n")).toBe("");
+    });
+
+    it("flattens a long run of blank lines quickly", () => {
+      const start = Date.now();
+      expect(csvCell("a" + "\r\n".repeat(1500) + "b")).toBe("a b");
+      expect(Date.now() - start).toBeLessThan(2000);
+    });
+
+    it("handles a long run of spaces quickly", () => {
+      const spaces = " ".repeat(100000);
+      const start = Date.now();
+      expect(csvCell("a" + spaces + "b\nc")).toBe("a" + spaces + "b c");
+      expect(Date.now() - start).toBeLessThan(2000);
+    });
+
+    it("leaves spaces alone in a cell with no line break", () => {
+      expect(csvCell("  two  spaces ")).toBe("  two  spaces ");
+    });
+
+    it("quotes a cell with a line break only for its commas or quotes", () => {
+      expect(csvCell("a,\nb")).toBe('"a, b"');
     });
 
     it("prefixes text a spreadsheet would run as a formula", () => {
@@ -55,7 +86,11 @@ describe("csv helpers", () => {
       expect(csvCell("-5")).toBe("'-5");
       expect(csvCell("@x")).toBe("'@x");
       expect(csvCell("\tx")).toBe("'\tx");
-      expect(csvCell("\rx")).toBe("\"'\rx\"");
+    });
+
+    it("prefixes a formula that follows a leading line break", () => {
+      expect(csvCell("\n=1+1")).toBe("'=1+1");
+      expect(csvCell("\r@x")).toBe("'@x");
     });
 
     it("both prefixes and quotes a formula that needs quotes", () => {
@@ -85,8 +120,16 @@ describe("csv helpers", () => {
       const parsed = parseCsv(csv.slice(1));
       expect(parsed).toEqual([
         ["header"],
-        ["plain", "a, b", 'say "hi"', "line 1\nline 2", "'=1+1", "Café ✓", "42", "", ""]
+        ["plain", "a, b", 'say "hi"', "line 1 line 2", "'=1+1", "Café ✓", "42", "", ""]
       ]);
+    });
+
+    it("has a line break only at the end of each row", () => {
+      const rows = [["header", "next"], ["1.\n2.", "\"a\"\r\nb"], ["x\ry", "plain"]];
+      const lines = csvFromRows(rows).split("\r\n");
+      expect(lines).toHaveLength(rows.length + 1);
+      expect(lines[rows.length]).toBe("");
+      lines.forEach(line => expect(line).not.toMatch(/[\r\n]/));
     });
   });
 

@@ -34,18 +34,6 @@ const choiceCell: AnswerCell = answer =>
     .map((choice: Map<string, any>) => htmlToText(choice.get("content")))
     .join(", ");
 
-// Audio-only answers link to the single-question view, where the recording plays.
-const openResponseCell = (sourceKey: string): AnswerCell => (answer, question, student) => {
-  const value = answer.get("answer");
-  if (typeof value === "string" && value !== "") {
-    return value;
-  }
-  if (answer.get("answerText")) {
-    return htmlToText(answer.get("answerText"));
-  }
-  return hasAudioResponse(answer) ? getAnswerLink(sourceKey, question.get("id"), student.get("userId")) : "";
-};
-
 // Few interactives provide readable text, so most cells hold a link to the answer instead.
 const interactiveCell = (sourceKey: string): AnswerCell => (answer, question, student) => {
   if (answer.get("type") === "external_link") {
@@ -55,6 +43,24 @@ const interactiveCell = (sourceKey: string): AnswerCell => (answer, question, st
     return htmlToText(answer.get("answerText"));
   }
   return hasResponse(answer, question) ? getAnswerLink(sourceKey, question.get("id"), student.get("userId")) : "";
+};
+
+// An open response is normally an open_response_answer. It can also be saved as a plain
+// interactive state with no answer type, whose answer is report state JSON, not text, so that
+// case is read the way an interactive's answer is.
+const openResponseCell = (sourceKey: string): AnswerCell => (answer, question, student) => {
+  if (answer.get("type") !== "open_response_answer") {
+    return interactiveCell(sourceKey)(answer, question, student);
+  }
+  const value = answer.get("answer");
+  if (typeof value === "string" && value !== "") {
+    return value;
+  }
+  if (answer.get("answerText")) {
+    return htmlToText(answer.get("answerText"));
+  }
+  // Audio-only answers link to the single-question view, where the recording plays.
+  return hasAudioResponse(answer) ? getAnswerLink(sourceKey, question.get("id"), student.get("userId")) : "";
 };
 
 // Each question's columns, as [header suffix, cell]. Only image questions have two.
