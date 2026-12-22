@@ -217,6 +217,28 @@ describe("dashboard CSV", () => {
       expect(galloway[column("Activity 1 Q5")]).toBe(linkTo("open_response_3", 3));
     });
 
+    describe("an open response saved as an interactive state, with its report state as the answer", () => {
+      // Built the way the Activity Player builds an answer from a state with no answerType.
+      const interactiveStateAnswer = (interactiveState: any) => {
+        const state = JSON.stringify({ mode: "report", authoredState: "{\"prompt\":\"Describe\"}",
+          interactiveState: JSON.stringify(interactiveState), interactive: { id: "open_response_1", name: "" },
+          version: 1 });
+        return fromJS(answer("c1", "open_response_1", "3", { type: "interactive_state", answer: state, reportState: state }));
+      };
+      const gallowayCell = (interactiveState: any) => {
+        const state = makeState().setIn(["report", "answers", "c1"], interactiveStateAnswer(interactiveState));
+        return buildDashboardCsvRows(state)[4][column("Activity 1 Q1")];
+      };
+
+      it("is empty when the state is empty", () => {
+        expect(gallowayCell({})).toBe("");
+      });
+
+      it("links to the answer when the state has content", () => {
+        expect(gallowayCell({ draft: true })).toBe(linkTo("open_response_1", 3));
+      });
+    });
+
     it("leaves every answer cell empty for a student with no answers", () => {
       const score = column("Activity 1 MC Qs Score");
       expect(armstrong.slice(STUDENT_HEADERS.length).filter((cell, i) => i + STUDENT_HEADERS.length !== score)
